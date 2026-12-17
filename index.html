@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>House Price Predictor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{--bg1:#0f172a;--bg2:#1e1b4b;--card:#ffffff;--ink:#0f172a;--muted:#64748b;--line:#e2e8f0;--brand:#6366f1;--brand2:#8b5cf6;--ok:#10b981;--err:#ef4444}
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;font-family:Inter,system-ui,sans-serif;color:var(--ink);
+    background:radial-gradient(1200px 600px at 10% -10%,#4338ca55,transparent),radial-gradient(900px 500px at 100% 0,#7c3aed44,transparent),linear-gradient(160deg,var(--bg1),var(--bg2));
+    display:flex;align-items:center;justify-content:center;padding:32px 16px}
+  .wrap{width:100%;max-width:960px;display:grid;grid-template-columns:1.25fr 1fr;background:var(--card);border-radius:24px;overflow:hidden;box-shadow:0 30px 80px #0008}
+  .form{padding:40px}
+  h1{margin:0 0 4px;font-size:28px;letter-spacing:-.02em}
+  .sub{margin:0 0 28px;color:var(--muted);font-size:14px}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  .field.full{grid-column:1/-1}
+  label{display:block;font-size:12px;font-weight:600;color:#334155;margin-bottom:6px;text-transform:uppercase;letter-spacing:.04em}
+  input{width:100%;padding:12px 14px;border:1.5px solid var(--line);border-radius:12px;font:inherit;font-size:15px;transition:.15s;background:#f8fafc}
+  input:focus{outline:none;border-color:var(--brand);background:#fff;box-shadow:0 0 0 4px #6366f122}
+  button{margin-top:24px;width:100%;padding:14px;border:0;border-radius:12px;font:inherit;font-weight:600;font-size:16px;color:#fff;cursor:pointer;
+    background:linear-gradient(135deg,var(--brand),var(--brand2));box-shadow:0 8px 20px #6366f155;transition:.15s}
+  button:hover{transform:translateY(-1px);box-shadow:0 12px 26px #6366f166}
+  button:disabled{opacity:.7;cursor:wait;transform:none}
+  .result{background:linear-gradient(160deg,#eef2ff,#f5f3ff);padding:40px;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;border-left:1px solid var(--line)}
+  .icon{font-size:56px;margin-bottom:8px}
+  .result h2{margin:0;font-size:13px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);font-weight:600}
+  .price{font-size:44px;font-weight:700;letter-spacing:-.03em;margin:10px 0;background:linear-gradient(135deg,var(--brand),var(--brand2));-webkit-background-clip:text;background-clip:text;color:transparent;word-break:break-all}
+  .hint{color:var(--muted);font-size:13px;max-width:240px}
+  .error{color:var(--err);font-weight:500;font-size:14px}
+  .pop{animation:pop .35s ease}
+  @keyframes pop{from{opacity:0;transform:scale(.92)}to{opacity:1;transform:none}}
+  @media(max-width:760px){.wrap{grid-template-columns:1fr}.result{border-left:0;border-top:1px solid var(--line)}.form,.result{padding:28px 22px}}
+  @media(max-width:420px){.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <form class="form" id="form" autocomplete="off">
+    <h1>🏠 House Price Predictor</h1>
+    <p class="sub">Enter the property details to get an instant price estimate.</p>
+    <div class="grid">
+      {% for name, (label, lo, hi, is_int) in fields.items() %}
+      <div class="field {% if loop.first %}full{% endif %}">
+        <label for="{{ name }}">{{ label }}</label>
+        <input type="number" id="{{ name }}" name="{{ name }}" min="{{ lo }}" max="{{ hi }}" step="{{ 1 if is_int else 'any' }}" required placeholder="{{ lo }} – {{ hi }}">
+      </div>
+      {% endfor %}
+    </div>
+    <button type="submit" id="btn">Predict Price</button>
+  </form>
+  <aside class="result">
+    <div class="icon">💰</div>
+    <h2>Estimated Price</h2>
+    <div class="price" id="price">—</div>
+    <p class="hint" id="hint">Fill in the form and press <b>Predict Price</b>.</p>
+  </aside>
+</div>
+<script>
+const form=document.getElementById('form'),btn=document.getElementById('btn'),
+price=document.getElementById('price'),hint=document.getElementById('hint');
+form.addEventListener('submit',async e=>{
+  e.preventDefault();
+  btn.disabled=true;btn.textContent='Predicting…';
+  try{
+    const res=await fetch('/predict',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify(Object.fromEntries(new FormData(form)))});
+    const data=await res.json();
+    if(!res.ok) throw new Error(data.error||'Something went wrong');
+    price.textContent=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',maximumFractionDigits:0}).format(data.price);
+    hint.className='hint';hint.textContent='Estimate from a linear regression model.';
+    price.classList.remove('pop');void price.offsetWidth;price.classList.add('pop');
+  }catch(err){
+    price.textContent='—';hint.className='error';hint.textContent=err.message;
+  }finally{btn.disabled=false;btn.textContent='Predict Price';}
+});
+</script>
+</body>
+</html>
